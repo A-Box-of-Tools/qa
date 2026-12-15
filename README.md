@@ -193,11 +193,12 @@ none, and 33 cases in each Safari project were skipped. They now start media
 before they ask, as the product does. In the
 [measuring run](https://github.com/A-Box-of-Tools/qa/actions/runs/45460615140)
 Linux WebKit then answered yes for all nine H.264 profiles the tools try and
-encoded sixty frames, and 27 of the 33 cases ran and passed. Five still skip
-because a plain `<video>` paints no picture there for the suite to read, and
-the last is the case for a browser that can write no video, which none in CI
-is. A case in `codec-native-initialization.spec.ts` fails if the probes say
-no where the product picks a codec, because a wrong skip is otherwise green.
+encoded sixty frames, and 27 of the 33 cases ran and passed. Five more were
+still skipped by the video probe described above, and run and pass now that
+its player is in the document. The last is the case for a browser that can
+write no video, which none in CI is. A case in
+`codec-native-initialization.spec.ts` fails if the probes say no where the
+product picks a codec, because a wrong skip is otherwise green.
 
 During website PR #594 review, the user confirmed that Try an example followed
 by Create produced an MP4 on a real iPhone in Safari. The exact preview revision
