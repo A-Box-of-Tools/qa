@@ -484,6 +484,37 @@ jobs:
             | sudo tee /etc/apt/apt-mirrors.txt
           apt-config shell QA_APT_RETRIES Acquire::Retries QA_APT_HTTP_TIMEOUT Acquire::http::Timeout QA_APT_HTTPS_TIMEOUT Acquire::https::Timeout
 
+      # The install below runs `apt-get update && apt-get install ...`, and the
+      # update covers every package source the image lists. One of them is
+      # Microsoft's, and a slice takes nothing from it: all 231 packages a
+      # Safari slice installed and all 22 a Chrome slice installed came from
+      # Ubuntu's archive (QA run 50433069284). On 11, 15 and 16 December 2026
+      # Microsoft's server answered 403 to one slice of a run. apt then calls
+      # the repository "no longer signed", the update ends in an error, and
+      # the slice installs nothing and runs no test (QA runs 48893312301,
+      # 49577354757 and 49697013562). Two of those were daily production runs
+      # that went red with no case failing.
+      #
+      # So apt is told that Ubuntu's file is the whole list. That leaves the
+      # image's files as they are, and it leaves out a source a later image
+      # adds without anyone naming it here. With Microsoft's source made to
+      # answer 403 on a runner, the install stopped the same way without this
+      # step and passed with it (QA run 50457072031). The last line prints the
+      # files apt will read, which should be Ubuntu's alone.
+      - name: Ask only Ubuntu's archive for packages
+        if: runner.os == 'Linux' && steps.slice.outputs.wanted == 'yes' && !matrix.compatibility
+        run: |
+          set -euo pipefail
+          if ! [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
+            echo '::error::The runner no longer keeps its Ubuntu package sources in ubuntu.sources.'
+            exit 1
+          fi
+          printf '%s\n' \
+            'Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources";' \
+            'Dir::Etc::sourceparts "-";' \
+            | sudo tee /etc/apt/apt.conf.d/99-qa-ubuntu-archive-only
+          apt-get indextargets --format '$(SOURCESENTRY)' | cut -d: -f1 | sort -u
+
       # The engine this slice runs, and Chromium either way: a WebKit slice
       # still needs it, because lib/browser-video.ts borrows Chromium to
       # record the video fixtures WebKit cannot. On iOS every browser is

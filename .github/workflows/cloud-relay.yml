@@ -74,6 +74,22 @@ jobs:
         run: |
           npx playwright test --config=playwright.relay.config.ts --list --reporter=json > relay-plan.json
           node -e "const p=require('./relay-plan.json'); const names=p.config.projects.map(x=>x.name).sort(); if(JSON.stringify(names)!==JSON.stringify(['Relay Chromium','Relay Firefox','Relay WebKit'])) throw new Error('Unexpected relay project selection'); console.log('Verified three explicit relay projects');"
+      # The install below refreshes every package source the image lists,
+      # Microsoft's among them, and this job takes nothing from that one.
+      # report.yml says beside the same step what a 403 from it cost there.
+      - name: Ask only Ubuntu's archive for packages
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          if ! [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
+            echo '::error::The runner no longer keeps its Ubuntu package sources in ubuntu.sources.'
+            exit 1
+          fi
+          printf '%s\n' \
+            'Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources";' \
+            'Dir::Etc::sourceparts "-";' \
+            | sudo tee /etc/apt/apt.conf.d/99-qa-ubuntu-archive-only
+          apt-get indextargets --format '$(SOURCESENTRY)' | cut -d: -f1 | sort -u
       - name: Install requested native engines
         run: |
           if [ "$ENGINES" = all ]; then
