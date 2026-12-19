@@ -16,6 +16,9 @@ plays — and they cost the repository nothing to carry.
 | `chef-with-trumpet.heic` | A 4032 × 3024 HEIC, stored as a grid of 512 × 512 tiles |
 | `quadrants.avif` | A 320 × 240 AVIF: four flat quadrants of known colour, opaque. 493 bytes |
 | `see-through.avif` | The same picture with an alpha plane: the right half fully transparent. 729 bytes |
+| `encoder-bframes.mp4` | A 320 × 240 H.264 clip with B-frames, 50 frames at 25 fps, as ffmpeg and x264 write one by default. 3,128 bytes |
+| `encoder-bframes-ms-clock.mp4` | The same at 29.97 fps, with the movie's clock in milliseconds. 3,125 bytes |
+| `encoder-bframes-aac.mp4` | The first clip again with a track of AAC sound. 17,104 bytes |
 
 HEIC cannot be generated here. The picture inside one is an HEVC frame, and as
 [the tool's own README](../../etoolbox/tools/heic-to-jpg/README.md) puts it,
@@ -71,6 +74,64 @@ good to a level or two, so "is the top left still red" has an answer. The
 colours are in `lib/avif.ts` beside the reader. The transparent half is the
 other half of the tool — a JPEG cannot hold it, so something has to go
 underneath, and black is the wrong answer every converter gives by default.
+
+## The three MP4s
+
+An MP4 can be generated here, and every other one is: the browser under test
+records it. These three are committed for what a recording cannot be. A
+MediaRecorder writes a fragmented file with every frame stored in the order it
+is shown and no edit list. An encoder writes the other kind, the kind people
+have on their disks: frames stored out of order wherever one is predicted from
+a later one, an edit list saying where in the track the film begins, a length
+counted on a movie clock that usually ticks in milliseconds, and AAC sound that
+begins with a block of silence the edit list skips. There is no H.264 encoder
+with B-frames in a browser and none small enough to keep in `lib/`.
+
+The site's shared MP4 reader turned all three away from October 2026 until
+website#679, and every video case in this suite passed throughout, because no
+fixture had any of this in it.
+
+**Where they came from.** All three were produced here, by ffmpeg 9.0.1 with
+`libx264` and ffmpeg's own AAC encoder, from sources drawn by ffmpeg itself.
+Nothing in them came from anywhere else, and the only text inside is the names
+and versions of those encoders. In order:
+
+```
+ffmpeg -f lavfi -i "nullsrc=s=320x240:r=25:d=2,geq=lum='16+N*4':cb=128:cr=128" \
+       -c:v libx264 -pix_fmt yuv420p encoder-bframes.mp4
+
+ffmpeg -f lavfi -i "nullsrc=s=320x240:r=30000/1001:d=2,geq=lum='16+N*4':cb=128:cr=128" \
+       -frames:v 50 -c:v libx264 -pix_fmt yuv420p -movie_timescale 1000 encoder-bframes-ms-clock.mp4
+
+ffmpeg -f lavfi -i "nullsrc=s=320x240:r=25:d=2,geq=lum='16+N*4':cb=128:cr=128" \
+       -f lavfi -i "sine=f=440:d=2" \
+       -c:v libx264 -pix_fmt yuv420p -c:a aac -b:a 48k encoder-bframes-aac.mp4
+```
+
+No option there asks for B-frames or for an edit list. They are what `libx264`
+and the MP4 muxer do when nobody says otherwise, which is the point. The one
+option that is not a default is `-movie_timescale 1000`. Given none, ffmpeg
+9.0.1 picks a movie clock that fits the frame rate (30000 here), where older
+versions wrote milliseconds, so the option is how this version writes the file
+those did.
+
+**What is in them.** Fifty flat grey frames, each four levels of luma brighter
+than the one before, so a decoded frame is named by its brightness. Engines
+agree on that luma and differ by a level or two in the grey they draw for it,
+which is half a frame, so `lib/encoder-mp4.ts` reads a row of stills against
+one another and not against arithmetic alone.
+The frames are stored I, P, B, B, B, and the one edit of each video track begins
+two frames in, at the first frame shown. In the second file that edit's length
+is 1669 on a clock of 1000, where the track holds 1668.33 ms. In the third the
+sound track's edit begins 1024 samples in, past the encoder's priming block.
+
+**Why those details matter to the tests.** A remake that came out without them
+would pass every tool and test nothing, so the control in
+`tests/tools/encoder-mp4.spec.ts` reads each one back out of the container
+with `lib/encoder-mp4.ts`: the frames out of order, the edit that does not
+begin at zero, the rounded length, the skipped priming. The brightness is what
+lets one case say which frame a tool is showing, since a reader can open a file
+like this and still show its frames in the order they were stored.
 
 ## Adding another
 
