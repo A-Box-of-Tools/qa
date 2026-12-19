@@ -930,7 +930,12 @@ test.describe('trim-video: keeping part of the time', () => {
     await expect(page.locator('#segment-rows tr')).toHaveCount(1);
     await dropTrimFiles(page, [{ name: 'unreadable.mp4', bytes: Buffer.from('not an MP4 file') }]);
     await expect(page.locator('#dropzone')).not.toHaveClass(/\bbusy\b/, { timeout: 60_000 });
-    await expect(page.locator('#error')).toBeVisible({ timeout: 60_000 });
+    // Where the refusal is written is not this case's business, and it moved:
+    // the first step now has a line of its own, #load-error, under the drop
+    // zone the file was dropped on. Both are taken, because this suite also
+    // runs against production, which keeps the old page until that change is
+    // released.
+    await expect(page.locator('#load-error:visible, #error:visible').first()).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('#export-card')).not.toHaveAttribute('inert');
     await expect(page.getByRole('alert').filter({ hasText: 'unreadable.mp4' })).toBeVisible();
     await expect(page.locator('#export')).toBeDisabled();
@@ -947,7 +952,7 @@ test.describe('trim-video: keeping part of the time', () => {
 
     await browseTrimFiles(page, [{ name: 'replacement.mp4', bytes: second.bytes }]);
     await trimInputReady(page);
-    await expect(page.locator('#error')).toBeHidden();
+    await expect(page.locator('#load-error:visible, #error:visible')).toHaveCount(0);
     await expect(page.locator('#segment-rows tr')).toHaveCount(0);
     expectWholeVideoCopy(second.bytes, await saveCopiedVideo(page));
   });
