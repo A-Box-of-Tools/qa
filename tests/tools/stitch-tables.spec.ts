@@ -247,9 +247,14 @@ test.describe('stitch-tables: reading a table', () => {
   test('a file in another encoding is refused, and the fixed file can be picked again', async ({ page }) => {
     const source = 'id,name\n1,Müller\n';
     const pick = page.locator('#file-a');
+    // A refused file is said under the control it was given to (#file-error-a)
+    // since website#682, and at the foot of the card (#input-error) before it.
+    // Either place counts, so the case holds against production and a preview
+    // alike; drop #input-error once that change is live.
+    const fileRefusal = page.locator('#file-error-a:visible, #input-error:visible');
 
     await pick.setInputFiles(file('a.csv', Buffer.from(source, 'latin1')));
-    await expect(page.locator('#input-error')).toBeVisible();
+    await expect(fileRefusal.first()).toBeVisible();
     await expect(page.locator('#input-a')).toHaveValue('');
     // A browser fires no change for the path an input already holds, so an input
     // that kept the refused file would ignore the visitor's next attempt.
@@ -257,7 +262,7 @@ test.describe('stitch-tables: reading a table', () => {
 
     await pick.setInputFiles(file('a.csv', Buffer.from(source, 'utf8')));
     await expect(page.locator('#input-a')).toHaveValue(source);
-    await expect(page.locator('#input-error')).toBeHidden();
+    await expect(fileRefusal).toHaveCount(0);
 
     // Both boxes full: nothing is left to wait for, so it reads without being asked.
     await page.locator('#file-b').setInputFiles(file('b.csv', Buffer.from('id,team\n1,Blue\n', 'utf8')));
