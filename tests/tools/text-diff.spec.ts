@@ -338,7 +338,10 @@ test.describe('text-diff: files it cannot read', () => {
   ] as const) {
     test(`two different ${encoding} files are refused, never called identical`, async ({ page }) => {
       await pick(page, left, right);
-      await expect(page.locator('#error')).toBeVisible();
+      // Said under the drop zone (#load-error) since website#682, and in the
+      // last step (#error) before it. Either place counts, so the case holds
+      // against production and a preview alike; drop #error once it is live.
+      await expect(page.locator('#load-error:visible, #error:visible').first()).toBeVisible();
       await expect(page.locator('#result-note')).not.toHaveText(SAYS_SAME);
       await expect(page.locator('#input'), 'a damaged text reached the box').toHaveValue('');
       await expect(page.locator('#input-b'), 'a damaged text reached the box').toHaveValue('');
