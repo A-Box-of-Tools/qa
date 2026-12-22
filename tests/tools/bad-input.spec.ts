@@ -121,8 +121,11 @@ const SUBJECTS: Subject[] = [
     good: () => loudThenQuiet(1),
     mime: 'audio/wav',
     name: 'sound.wav',
-    // This one calls it #error, not #load-error.
-    errors: '#error',
+    // A refused file is said under the drop zone (#load-error) since
+    // website#682, and in the last step (#error) before it. Either place
+    // counts, so this holds against production and a preview alike; drop
+    // #error once that change is live.
+    errors: '#load-error, #error',
     output: '#result',
     // Was knownSilent: the reason went into #error, which sat inside
     // <section id="export-card" hidden> and was only revealed once a file had
@@ -195,15 +198,19 @@ async function offer(page: Page, subject: Subject, bytes: Buffer): Promise<{
   // So it waits for the error alone. A tool that really does accept rubbish
   // never shows one, waits out the full window, and is reported - which is
   // the finding, and takes as long as it takes.
-  await page.locator(subject.errors).waitFor({ state: 'visible', timeout: 6000 })
+  //
+  // `errors` may name more than one place, separated by commas, for a tool
+  // whose refusal has moved; whichever of them is on show is the answer.
+  const shown = page.locator(subject.errors.split(',').map((one) => `${one.trim()}:visible`).join(', ')).first();
+  await shown.waitFor({ state: 'visible', timeout: 6000 })
     .catch(() => { /* silence is the answer, and it is asserted below */ });
 
   // A beat for the message to finish arriving and for any panel the page is
   // in the middle of putting away to have gone.
   await page.waitForTimeout(400);
 
-  const said = ((await page.locator(subject.errors).textContent()) ?? '').trim();
-  const visible = await page.locator(subject.errors).isVisible().catch(() => false);
+  const visible = await shown.isVisible().catch(() => false);
+  const said = visible ? ((await shown.textContent()) ?? '').trim() : '';
 
   // Visible is not the same as produced, and the difference is the whole
   // assertion. split-gif refuses a file that is not a GIF, says so plainly -
