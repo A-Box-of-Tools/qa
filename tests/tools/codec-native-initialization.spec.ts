@@ -134,24 +134,44 @@ for (const slug of tools) {
 test('images-to-video: native initialization produces a playable MP4 and permits another real export', async ({ page, context }, testInfo) => {
   // Two complete exports include playback, real downloads and evidence capture.
   // Keep their phase deadlines while allowing both journeys to finish on WebKit.
-  test.setTimeout(90_000);
+  //
+  // HOW LONG THE WAITS BELOW ARE, AND WHY. One export is three waits in a
+  // row: the click on Export, the result, and the player having a frame.
+  // Alone on a runner's WebKit the three take 1.2 to 3.0 s. A slice shares
+  // four processors between four workers, and with four of this case at
+  // once they take 4.3 to 12.3 s (QA run 50635610309). The deadline around
+  // them was 15 s. In twelve whole runs from 15 to 20 December 2026 it
+  // failed two of the Safari projects' 24 first tries, at 16.3 and 17.0 s,
+  // each with a result whose player was ready a second or two later; in one
+  // the player took 9.3 s, of the 10 s it had (QA runs 49579973389 and
+  // 50433069284).
+  //
+  // Each wait now has at least twice the longest it took at a slice's own
+  // load, in those runs and with four at once: the example's images 10 s
+  // (3.3 s), the result 20 s (5.8 s), the player 20 s (9.3 s), the three
+  // together 40 s (17.0 s) and the case 150 s (52 s). With six and eight at
+  // once, up to double that load, all 264 tries passed on them, the slowest
+  // export taking 27.7 s (QA runs 50638660978 and 50639543671). A hung page
+  // still fails on them, only later, and the two-second checks that a page
+  // still answers after an export are as they were.
+  test.setTimeout(150_000);
   const identity = await observeNativePage(context, page, 'images-to-video');
   await testInfo.attach('unmodified-native-runtime', { body: Buffer.from(JSON.stringify(identity)), contentType: 'application/json' });
   await page.getByRole('button', { name: /try (an )?example/i }).click();
-  await expect(page.locator('#image-list li')).toHaveCount(12);
+  await expect(page.locator('#image-list li')).toHaveCount(12, { timeout: 10_000 });
   // Twelve frames at 30fps are the real example's default output contract.
   for (const attempt of [1, 2]) {
     await bounded((async () => {
       await page.locator('#export').click();
-      await expect(page.locator('#result')).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator('#result')).toBeVisible({ timeout: 20_000 });
       await expect(page.locator('#error')).toBeHidden();
       await expect(page.locator('#progress')).toBeHidden();
       await expect(page.locator('#export')).toBeEnabled();
       await page.waitForFunction(() => {
         const video = document.querySelector<HTMLVideoElement>('#result-video')!;
         return video.readyState >= 2 && video.videoWidth > 0 && Number.isFinite(video.duration) && video.duration > 0;
-      }, undefined, { timeout: 10_000 });
-    })(), 15_000);
+      }, undefined, { timeout: 20_000 });
+    })(), 40_000);
     const playback = await bounded(page.locator('#result-video').evaluate(async element => {
       const video = element as HTMLVideoElement;
       video.muted = true; await video.play();
