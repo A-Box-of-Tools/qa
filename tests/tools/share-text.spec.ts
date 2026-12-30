@@ -3,7 +3,7 @@ import { test, expect, type Browser, type BrowserContext, type Locator, type Pag
 import { liveRendezvous, rendezvousAdmitsThisOrigin } from '../../lib/rendezvous';
 import { reserveRendezvous } from '../../lib/rendezvous-pacing';
 import { NO_ROUTE_TO_ITSELF, runnerReachesItself } from '../../lib/runner-network';
-import { unifiedPairingJoin, sessionApproval, reviewPairingRequestLater, expectRequestsNearHostControls } from '../../lib/pairing-approval';
+import { unifiedPairingJoin, sessionApproval, reviewPairingRequestLater, expectRequestsNearHostControls, setApproval } from '../../lib/pairing-approval';
 
 /**
  * Tool-level functional tests for Share Text & Files.
@@ -152,8 +152,7 @@ async function publish(
 
   // Checked by default: a private share has to be let in one reader at a
   // time. The open case is the simpler one to prove delivery with.
-  if (priv) await page.locator('#private').check();
-  else await page.locator('#private').uncheck();
+  await setApproval(page, 'share-text', priv);
   if (local) await page.locator('#local').check();
 
   await page.locator('#publish').click();

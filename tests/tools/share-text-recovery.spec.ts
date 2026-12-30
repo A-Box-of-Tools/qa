@@ -4,6 +4,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { expectTransportMode } from '../../lib/pairing-transport';
 import { withoutThirdParties } from '../../lib/engine';
 import { ETOOLBOX_DIR } from '../../lib/site';
+import { askControl, setApproval } from '../../lib/pairing-approval';
 
 const source = fs.readFileSync(path.join(ETOOLBOX_DIR, 'tools/share-text/src/main.js'), 'utf8');
 const explicitTransport = fs.readFileSync(path.join(ETOOLBOX_DIR, 'tools/share-text/body.html'), 'utf8').includes('paired-transport.html');
@@ -92,7 +93,7 @@ test('share-text: recovery after an initial socket failure exposes the link and 
   // five-second window. Pause before any host attempt, from a fixed baseline.
   await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
   await page.locator('#code').fill('qa-initial-host-retry');
-  await page.locator('#private').check();
+  await setApproval(page, 'share-text', true);
   await page.locator('#local').check();
   await page.locator('#discoverable').uncheck();
   await page.locator('#publish').click();
@@ -110,7 +111,7 @@ test('share-text: recovery after an initial socket failure exposes the link and 
   await expect(page.locator('#linkrow')).toBeVisible();
   await expect(page.locator('#stop')).toBeVisible();
   await expect(page.locator('#publish')).toBeHidden();
-  await expect(page.locator('#private')).toBeChecked();
+  await expect(askControl(page, 'share-text')).toBeChecked();
   await expect(page.locator('#local')).toBeChecked();
   expect(await page.evaluate(() => (window as any).__shareRecovery.peer)).toBeNull();
 

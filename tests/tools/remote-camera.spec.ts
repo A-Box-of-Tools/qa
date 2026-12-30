@@ -2,7 +2,7 @@ import { test, expect, type Page, type BrowserContext } from '@playwright/test';
 import { discoverTools } from '../../lib/tools';
 import { BASE_URL, ETOOLBOX_DIR } from '../../lib/site';
 import { liveRendezvous } from '../../lib/rendezvous';
-import { unifiedPairingJoin, sessionApproval, expectRequestsNearHostControls } from '../../lib/pairing-approval';
+import { unifiedPairingJoin, sessionApproval, expectRequestsNearHostControls, admissionChoice, askControl, setApproval } from '../../lib/pairing-approval';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cameraHooks } from '../../lib/camera-fixtures';
@@ -602,7 +602,7 @@ test.describe('remote-camera: camera lifecycle', () => {
     const version = page.locator('[data-pairing-version]'); await expect(version).toBeVisible();
     const fingerprint = await version.getAttribute('data-pairing-version'); expect(fingerprint).toMatch(/^[a-f0-9]{10}$/);
     expect(await page.locator('script[src^="src/main.js?"]').getAttribute('src')).toContain(`v=${fingerprint}`);
-    await expect(page.locator('#camera-require-approval')).toBeChecked();
+    await expect(askControl(page, 'remote-camera')).toBeChecked();
     await page.goto('/share-text/'); await expect(page.locator('[data-pairing-version]')).toBeVisible();
     const textVersion = await page.locator('[data-pairing-version]').getAttribute('data-pairing-version');
     expect(await page.locator('script[src^="src/main.js?"]').getAttribute('src')).toContain(`v=${textVersion}`);
@@ -1325,7 +1325,7 @@ test.describe('remote-camera: native WebRTC media', () => {
     try {
       await cameraHooks(page, 'allow', 'broker'); await broker.install(context); await broker.install(viewerContext);
       const viewer = await viewerContext.newPage(); await withoutThirdParties(viewer); await cameraHooks(viewer, 'deny', 'broker');
-      await sourcePage(page); await expect(page.locator('#camera-require-approval')).toBeChecked(); await page.locator('#camera-start').click();
+      await sourcePage(page); await expect(askControl(page, 'remote-camera')).toBeChecked(); await page.locator('#camera-start').click();
       await expect(page.locator('#camera-code')).toHaveText(/^cam-[a-z2-7]{12}$/);
       const code = (await page.locator('#camera-code').textContent())!, invitation = await page.locator('#camera-link').inputValue();
       await requestCamera(viewer, code, 'QA continuity viewer'); await approveCamera(page, viewer);
@@ -1457,7 +1457,7 @@ test.describe('remote-camera: native WebRTC media', () => {
     try {
       await cameraHooks(page, 'allow', 'broker'); await broker.install(context); await broker.install(viewerContext);
       const viewer = await viewerContext.newPage(); await withoutThirdParties(viewer); await sourcePage(page);
-      await page.locator('#camera-require-approval').uncheck(); await expect(page.locator('#camera-approval-policy')).toContainText('Anyone');
+      await setApproval(page, 'remote-camera', false); await expect(page.locator(admissionChoice ? '#admission-all-note' : '#camera-approval-policy')).toContainText('Anyone');
       await page.locator('#camera-start').click(); await expect(page.locator('#camera-code')).toHaveText(/^cam-[a-z2-7]{12}$/);
       const code = (await page.locator('#camera-code').textContent())!, invite = await page.locator('#camera-link').inputValue();
       await cameraHooks(viewer, 'deny', 'broker'); await requestListedCamera(viewer, code, 'Automatic viewer');
@@ -1476,7 +1476,7 @@ test.describe('remote-camera: native WebRTC media', () => {
       await expect(page.locator('#camera-link')).toHaveValue(invite);
       const first = await viewer.locator('#remote-video').evaluate((v: HTMLVideoElement) => v.getVideoPlaybackQuality().totalVideoFrames);
       await expect.poll(() => viewer.locator('#remote-video').evaluate((v: HTMLVideoElement) => v.getVideoPlaybackQuality().totalVideoFrames)).toBeGreaterThan(first + 2);
-      await page.locator('#camera-require-approval').check();
+      await setApproval(page, 'remote-camera', true);
       expect(await viewer.locator('#remote-video').evaluate((v: HTMLVideoElement) => v.srcObject !== null)).toBe(true);
       await viewer.locator('#viewer-stop').click(); await requestCamera(viewer, code, 'Approval required again');
       await expect(page.locator('[data-action=approve]')).toBeVisible({ timeout: 20_000 });
