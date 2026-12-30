@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { setVoiceApproval, reviewPairingRequestLater } from '../../lib/pairing-approval';
+import { setApproval, setVoiceApproval, reviewPairingRequestLater } from '../../lib/pairing-approval';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
@@ -121,7 +121,7 @@ async function startHost(host: Page, tool: Tool, mode: TransportMode = 'relay') 
   if (tool === 'share-text') {
     await host.locator('#text').fill(TEXT);
     await host.locator('#code').fill('qa-relay-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7));
-    await host.locator('#private').check();
+    await setApproval(host, 'share-text', true);
     await host.locator('#discoverable').uncheck();
     await host.locator('#fileinput').setInputFiles({ name: 'relay.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(16_384, 73) });
     await host.locator('#publish').click();

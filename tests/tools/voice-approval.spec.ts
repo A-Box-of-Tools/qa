@@ -1,7 +1,7 @@
 import { test, expect, type Page, type BrowserContext } from '@playwright/test';
 import { BASE_URL } from '../../lib/site';
 import { withoutThirdParties } from '../../lib/engine';
-import { voiceApproval, sessionApproval, reviewPairingRequestLater, expectRequestsNearHostControls } from '../../lib/pairing-approval';
+import { askControl, voiceApproval, sessionApproval, reviewPairingRequestLater, expectRequestsNearHostControls } from '../../lib/pairing-approval';
 import { chooseTransport, expectHostTransportBadge, expectHostTransportRestored } from '../../lib/pairing-transport';
 import { voiceHooks, admitsLiveVoice, receivedAudio, outputRms, microphoneEnabled, installVoiceLifecycle } from '../../lib/voice-fixtures';
 import { reserveRendezvous } from '../../lib/rendezvous-pacing';
@@ -113,7 +113,7 @@ for (const tool of ['walkie-talkie', 'voice-oncall'] as const) {
     await voiceHooks(host, tool === 'walkie-talkie' ? 'allow' : 'deny', true);
     await host.goto('/' + tool + '/');
     if (tool === 'voice-oncall') await host.locator('#vi-tab-host').click();
-    await expect(host.locator(`#${id}-require-approval`)).toBeChecked();
+    await expect(askControl(host, tool)).toBeChecked();
     if (mode === 'relay') await chooseTransport(host, 'relay', 'host');
     await host.locator(`#${id}-room-name`).fill(name);
     if (tool === 'walkie-talkie') await host.locator('#wt-discover').uncheck();
@@ -123,7 +123,7 @@ for (const tool of ['walkie-talkie', 'voice-oncall'] as const) {
     }
     await host.locator(`#${id}-start`).click();
     await expect.poll(async () => Boolean(await host.locator(`#${id}-link`).inputValue()), { timeout: 20_000 }).toBe(true);
-    await expect(host.locator(`#${id}-require-approval`)).toBeDisabled();
+    await expect(askControl(host, tool)).toBeDisabled();
     await expectHostTransportBadge(host, mode);
     const invitation = new URL(await host.locator(`#${id}-link`).inputValue());
     const fragment = new URLSearchParams(invitation.hash.slice(1));
@@ -344,7 +344,7 @@ test('voice-oncall: denied microphone permission is requested only after approva
     await host.goto('/voice-oncall/');
     await host.locator('#vi-tab-host').click();
     await host.locator('#vi-room-name').fill('QA capture refusal after approval');
-    await expect(host.locator('#vi-require-approval')).toBeChecked();
+    await expect(askControl(host, 'voice-oncall')).toBeChecked();
     await host.locator('#vi-start').click();
     await expect.poll(async () => Boolean(await host.locator('#vi-link').inputValue()), { timeout: 20_000 }).toBe(true);
     await sender.goto(await host.locator('#vi-link').inputValue());

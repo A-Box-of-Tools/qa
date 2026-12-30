@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { expect, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 import { BASE_URL } from './site';
 import { liveRendezvous } from './rendezvous';
-import { unifiedPairingJoin, reviewPairingRequestLater } from './pairing-approval';
+import { unifiedPairingJoin, reviewPairingRequestLater, setApproval } from './pairing-approval';
 
 const TEXT = 'QA-local-network-text-71e62';
 const FILE_MARKER = 'QA-local-network-file-b8c03';
@@ -134,7 +134,7 @@ export async function runLocalShareJourney(
     await sharer.locator('#code').fill(code);
     await sharer.locator('#local').check();
     await sharer.locator('#discoverable').check();
-    await sharer.locator('#private').check();
+    await setApproval(sharer, 'share-text', true);
     const file = Buffer.concat([Buffer.from(FILE_MARKER),
       Buffer.from(Array.from({ length: 131_072 }, (_, index) => index % 256))]);
     await sharer.locator('#fileinput').setInputFiles({

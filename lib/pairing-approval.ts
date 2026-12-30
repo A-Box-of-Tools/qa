@@ -7,7 +7,29 @@ import { ETOOLBOX_DIR } from './site';
 // contract so a regression cannot silently become a compatibility fallback.
 export const unifiedPairingJoin = fs.existsSync(path.join(ETOOLBOX_DIR, 'shared/js/peer-approval-ui.js'));
 export const sessionApproval = fs.existsSync(path.join(ETOOLBOX_DIR, 'shared/js/peer-admission.js'));
+// Every paired tool asks who can join with the same three choices from one
+// partial. Before that, the four tools these specs drive had a checkbox each,
+// named here.
+export const admissionChoice = fs.existsSync(path.join(ETOOLBOX_DIR, 'templates/partials/paired-admission.html'));
+const APPROVAL_BOX = {
+  'share-text': '#private', 'remote-camera': '#camera-require-approval',
+  'walkie-talkie': '#wt-require-approval', 'voice-oncall': '#vi-require-approval',
+} as const;
+type ApprovalTool = keyof typeof APPROVAL_BOX;
+
+/** The control that is checked while the host is asked about each device. */
+export function askControl(page: Page, tool: ApprovalTool) {
+  return page.locator(admissionChoice ? 'input[name="admission"][value="ask"]' : APPROVAL_BOX[tool]);
+}
+
+/** Ask about each device, or let everyone in. */
+export async function setApproval(page: Page, tool: ApprovalTool, required: boolean) {
+  if (admissionChoice) await page.locator(`input[name="admission"][value="${required ? 'ask' : 'all'}"]`).check();
+  else await page.locator(APPROVAL_BOX[tool]).setChecked(required);
+}
+
 export const voiceApproval = (tool: 'walkie-talkie' | 'voice-oncall') => {
+  if (admissionChoice) return true;
   const body = path.join(ETOOLBOX_DIR, 'tools', tool, 'body.html');
   return fs.existsSync(body) && fs.readFileSync(body, 'utf8').includes(tool === 'walkie-talkie'
     ? 'id="wt-require-approval"' : 'id="vi-require-approval"');
@@ -15,7 +37,7 @@ export const voiceApproval = (tool: 'walkie-talkie' | 'voice-oncall') => {
 
 export async function setVoiceApproval(page: Page, tool: 'walkie-talkie' | 'voice-oncall', required: boolean) {
   if (!voiceApproval(tool)) return;
-  await page.locator(tool === 'walkie-talkie' ? '#wt-require-approval' : '#vi-require-approval').setChecked(required);
+  await setApproval(page, tool, required);
 }
 
 export async function reviewPairingRequestLater(host: Page) {
